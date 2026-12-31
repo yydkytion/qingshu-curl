@@ -1,0 +1,24 @@
+workflows:
+  ios-unsigned:
+    name: qingshu-curl
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      xcode: latest
+    scripts:
+      - name: unzip and build
+        script: |
+          set -e
+          for z in *.zip; do [ -e "$z" ] || continue; unzip -o -q "$z"; done
+          rm -f *.zip
+          p=$(find . -name project.yml -not -path "./.*" | head -1)
+          cd "$(dirname "$p")"
+          brew install xcodegen
+          xcodegen generate
+          xcodebuild -project YangYueCurl.xcodeproj -target YangYue -configuration Release \
+            -sdk iphoneos SYMROOT="$PWD/build" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+          cd build/Release-iphoneos
+          mkdir -p Payload && cp -R YangYue.app Payload/
+          zip -qry "$CM_BUILD_DIR/out.ipa" Payload
+    artifacts:
+      - $CM_BUILD_DIR/out.ipa
